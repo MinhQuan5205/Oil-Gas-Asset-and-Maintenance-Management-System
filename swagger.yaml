@@ -1,0 +1,2064 @@
+openapi: 3.0.3
+info:
+  title: Oil & Gas Analyzer API
+  description: Tài liệu API đầy đủ cho hệ thống Oil & Gas Analyzer.
+  version: 1.0.0
+servers:
+  - url: http://localhost:4000
+    description: Local server
+
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+security:
+  - BearerAuth: []
+
+paths:
+  # --- AUTHENTICATION ---
+  /users/login:
+    post:
+      tags: [Auth]
+      summary: Đăng nhập (login)
+      security: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string }
+                password: { type: string }
+      responses:
+        200:
+          description: OK
+
+  /users/logout:
+    post:
+      tags: [Auth]
+      summary: Đăng xuất (logout)
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [refresh_token]
+              properties:
+                refresh_token: { type: string }
+      responses:
+        200:
+          description: OK
+
+  # --- USER MANAGEMENT ---
+  /users/create:
+    post:
+      tags: [Users]
+      summary: Tạo người dùng mới
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [full_name, email, password, phone]
+              properties:
+                full_name: { type: string }
+                email: { type: string }
+                password: { type: string }
+                phone: { type: string }
+      responses:
+        200:
+          description: Created
+
+  /users/get-all:
+    get:
+      tags: [Users]
+      summary: Lấy danh sách người dùng (Phân trang)
+      parameters:
+        - in: query
+          name: page
+          schema: { type: integer }
+        - in: query
+          name: limit
+          schema: { type: integer }
+        - in: query
+          name: role
+          schema: { type: string }
+        - in: query
+          name: status
+          schema: { type: string }
+      responses:
+        200:
+          description: OK
+
+  /users/me:
+    get:
+      tags: [Users]
+      summary: Lấy thông tin cá nhân hiện tại
+      responses:
+        200:
+          description: OK
+
+  /users/{id}:
+    put:
+      tags: [Users]
+      summary: Cập nhật thông tin người dùng (Update User)
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                phone: { type: string }
+                email: { type: string }
+                password: { type: string }
+                date_of_birth: { type: string }
+      responses:
+        200:
+          description: Updated
+    delete:
+      tags: [Users]
+      summary: Xóa người dùng (Soft delete)
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      responses:
+        200:
+          description: Deleted
+
+  /users/change-password:
+    post:
+      tags: [Users]
+      summary: Đổi mật khẩu
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [old_password, new_password]
+              properties:
+                old_password: { type: string }
+                new_password: { type: string }
+      responses:
+        200:
+          description: OK
+
+  /users/forgot-password:
+    post:
+      tags: [Auth]
+      summary: Yêu cầu đặt lại mật khẩu (Forgot Password)
+      description: Gửi email chứa token để người dùng có thể đặt lại mật khẩu. Token sẽ được lưu vào DB và trả về thời gian hết hạn.
+      security: [] # Endpoint này không cần Bearer Token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email:
+                  type: string
+                  format: email
+                  example: user@example.com
+                  description: Email của tài khoản cần khôi phục mật khẩu.
+      responses:
+        200:
+          description: Yêu cầu thành công, kiểm tra email.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: 'Vui lòng kiểm tra email để đặt lại mật khẩu.'
+                  expiresAt:
+                    type: string
+                    format: date-time
+                    example: '2026-02-05T11:14:18.000Z'
+                    description: Thời điểm token hết hạn.
+        400:
+          description: Lỗi validation (Email không hợp lệ).
+        404:
+          description: Email không tồn tại trong hệ thống.
+
+  /users/{user_email}/assignRole:
+    put:
+      tags:
+        - Users
+      summary: Update Lại Vai trò của người dùng thông qua email
+      description: Admin can update a user's role from engineer to supervisor or vice versa
+      parameters:
+        - name: user_email
+          in: path
+          required: true
+          schema:
+            type: string
+            format: email
+          description: User Email
+          example: abc@gmail.com
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - role_name
+              properties:
+                role_name:
+                  type: string
+                  description: Role name to assign to user
+                  example: engineer
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: User role updated successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: 'Cập nhật quyền thành công'
+                  data:
+                    type: object
+                    properties:
+                      _id:
+                        type: string
+                        format: ObjectId
+                        example: '699f161a5b02362e065d9b9c'
+                      email:
+                        type: string
+                        format: email
+                        example: 'abc@gmail.com'
+                      full_name:
+                        type: string
+                        example: 'John Doe'
+                      phone:
+                        type: string
+                        example: '0123456789'
+                      role_id:
+                        type: object
+                        properties:
+                          _id:
+                            type: string
+                            format: ObjectId
+                            example: '65a1b2c3d4e5f6g7h8i9j0l'
+                          name:
+                            type: string
+                            example: 'supervisor'
+                          permissions:
+                            type: array
+                            items:
+                              type: string
+                            example: ['read', 'write', 'manage_users']
+                          description:
+                            type: string
+                            example: 'Supervisor role'
+                      status:
+                        type: string
+                        example: 'active'
+                      createdAt:
+                        type: string
+                        format: date-time
+                        example: '2026-02-20T10:00:00Z'
+                      updatedAt:
+                        type: string
+                        format: date-time
+                        example: '2026-02-26T14:30:00Z'
+
+  # --- ROLE MANAGEMENT ---
+  /roles:
+    post:
+      tags: [Roles]
+      summary: Tạo Role mới
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, permissions]
+              properties:
+                name: { type: string, example: 'admin' }
+                permissions: { type: array, items: { type: string }, example: ['users_read', 'users_write'] }
+                description: { type: string }
+      responses:
+        201:
+          description: Created
+    get:
+      tags: [Roles]
+      summary: Lấy danh sách Roles (Phân trang & Lọc)
+      parameters:
+        - in: query
+          name: name
+          schema: { type: string }
+        - in: query
+          name: page
+          schema: { type: integer, default: 1 }
+        - in: query
+          name: limit
+          schema: { type: integer, default: 10 }
+      responses:
+        200:
+          description: OK
+
+  /roles/{id}:
+    delete:
+      tags: [Roles]
+      summary: Xóa Role theo ID
+      parameters:
+        - in: path
+          name: id
+          required: true
+          description: ID duy nhất của Role cần xóa
+          schema: { type: string }
+      responses:
+        200:
+          description: Role đã được xóa thành công
+        404:
+          description: Không tìm thấy Role với ID này
+
+  /roles/{name}:
+    get:
+      tags: [Roles]
+      summary: Lấy thông tin Role theo tên
+      parameters:
+        - in: path
+          name: name
+          required: true
+          schema: { type: string }
+      responses:
+        200:
+          description: OK
+    put:
+      tags: [Roles]
+      summary: Cập nhật Role theo tên
+      parameters:
+        - in: path
+          name: name
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: { type: string }
+                permissions: { type: array, items: { type: string } }
+                description: { type: string }
+      responses:
+        200:
+          description: Updated
+
+  # --- PERMISSION MANAGEMENT ---
+  /permissions:
+    post:
+      tags: [Permissions]
+      summary: Tạo Permission mới
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: { type: string, example: 'users_read' }
+                description: { type: string }
+      responses:
+        201:
+          description: Created
+    get:
+      tags: [Permissions]
+      summary: Lấy danh sách Permission
+      parameters:
+        - in: query
+          name: name
+          schema: { type: string }
+        - in: query
+          name: page
+          schema: { type: integer, default: 1 }
+        - in: query
+          name: limit
+          schema: { type: integer, default: 100 }
+      responses:
+        200:
+          description: OK
+
+  /permissions/{name}:
+    get:
+      tags: [Permissions]
+      summary: Lấy chi tiết Permission theo tên
+      parameters:
+        - in: path
+          name: name
+          required: true
+          schema: { type: string }
+      responses:
+        200:
+          description: OK
+    put:
+      tags: [Permissions]
+      summary: Cập nhật Permission
+      parameters:
+        - in: path
+          name: name
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: { type: string }
+                description: { type: string }
+      responses:
+        200:
+          description: Updated
+    delete:
+      tags: [Permissions]
+      summary: Xóa Permission
+      parameters:
+        - in: path
+          name: name
+          required: true
+          schema: { type: string }
+      responses:
+        200:
+          description: Deleted
+
+  # --- INSTRUMENT MANAGEMENT ---
+  /instruments:
+    get:
+      tags: [Instruments]
+      summary: Lấy danh sách instruments (Get List of Instruments)
+      description: |
+        Lấy danh sách instruments với các bộ lọc và phân trang.
+        - Hỗ trợ tìm kiếm theo tên, loại, nhà sản xuất, trạng thái
+        - Kết quả được phân trang
+        - Không bao gồm thiết bị đã xóa (is_active = false)
+      security: []
+      parameters:
+        - in: query
+          name: page
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+          description: 'Số trang (mặc định: 1)'
+          example: 1
+        - in: query
+          name: limit
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 10
+          description: 'Số lượng kết quả mỗi trang (mặc định: 10, max: 100)'
+          example: 10
+        - in: query
+          name: search
+          schema:
+            type: string
+          description: 'Tìm kiếm theo tên hoặc code instrument (case-insensitive)'
+          example: 'pressure'
+        - in: query
+          name: type
+          schema:
+            type: string
+          description: 'Lọc theo loại instrument'
+          example: 'Pressure Gauge'
+        - in: query
+          name: manufacturer
+          schema:
+            type: string
+          description: 'Lọc theo nhà sản xuất'
+          example: 'Rosemount'
+        - in: query
+          name: status
+          schema:
+            type: string
+          description: 'Lọc theo trạng thái instrument'
+          example: 'active'
+        - in: query
+          name: equipment_id
+          schema:
+            type: string
+          description: 'Lọc theo Equipment ID liên kết'
+          example: '507f1f77bcf86cd799439011'
+        - in: query
+          name: is_active
+          schema:
+            type: string
+            enum: ['true', 'false']
+          description: 'Lọc theo trạng thái hoạt động'
+          example: 'true'
+      responses:
+        200:
+          description: Danh sách instruments được lấy thành công
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: 'Lấy thông tin thiết bị thành công'
+                  result:
+                    type: object
+                    properties:
+                      instruments:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            _id:
+                              type: string
+                              example: '507f1f77bcf86cd799439011'
+                            name:
+                              type: string
+                              example: 'Pressure Transmitter PT-001'
+                            code:
+                              type: string
+                              example: 'INST-PT-001'
+                            type:
+                              type: string
+                              example: 'Pressure Transmitter'
+                            equipment_id:
+                              type: string
+                              example: '507f191e810c19729de860ea'
+                            location:
+                              type: string
+                              example: 'Well A'
+                            manufacturer:
+                              type: string
+                              example: 'Rosemount'
+                            model:
+                              type: string
+                              example: '3051CD'
+                            installation_date:
+                              type: string
+                              format: date-time
+                              example: '2024-01-15T00:00:00.000Z'
+                            status:
+                              type: string
+                              example: 'active'
+                            description:
+                              type: string
+                              example: 'Pressure transmitter for well monitoring'
+                            is_active:
+                              type: boolean
+                              example: true
+                            created_by:
+                              type: string
+                              example: '507f1f77bcf86cd799439099'
+                            createdAt:
+                              type: string
+                              format: date-time
+                            updatedAt:
+                              type: string
+                              format: date-time
+                      pagination:
+                        type: object
+                        properties:
+                          total:
+                            type: integer
+                            example: 50
+                          page:
+                            type: integer
+                            example: 1
+                          limit:
+                            type: integer
+                            example: 10
+                          total_pages:
+                            type: integer
+                            example: 5
+        400:
+          description: Bad request - Invalid query parameters
+
+    post:
+      tags: [Instruments]
+      summary: Tạo instrument mới (Create Instrument)
+      description: Tạo một instrument mới trong hệ thống
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, code, type, manufacturer, model]
+              properties:
+                name:
+                  type: string
+                  example: 'Pressure Transmitter PT-001'
+                  description: 'Tên instrument (1-200 ký tự)'
+                code:
+                  type: string
+                  example: 'INST-PT-001'
+                  description: 'Mã instrument (unique, 1-50 ký tự)'
+                type:
+                  type: string
+                  example: 'Pressure Transmitter'
+                  description: 'Loại instrument'
+                equipment_id:
+                  type: string
+                  example: '507f191e810c19729de860ea'
+                  description: 'ID của equipment liên kết (optional)'
+                location:
+                  type: string
+                  example: 'Well A'
+                  description: 'Vị trí lắp đặt (optional)'
+                manufacturer:
+                  type: string
+                  example: 'Rosemount'
+                  description: 'Nhà sản xuất'
+                model:
+                  type: string
+                  example: '3051CD'
+                  description: 'Model instrument'
+                installation_date:
+                  type: string
+                  format: date-time
+                  example: '2024-01-15T00:00:00.000Z'
+                  description: 'Ngày lắp đặt (ISO8601 format, optional)'
+                status:
+                  type: string
+                  example: 'active'
+                  description: 'Trạng thái instrument (optional, default: active)'
+                description:
+                  type: string
+                  example: 'High-accuracy pressure transmitter for oil well monitoring'
+                  description: 'Mô tả instrument (optional)'
+                is_active:
+                  type: boolean
+                  example: true
+                  description: 'Trạng thái hoạt động (optional, default: true)'
+      responses:
+        201:
+          description: Instrument created successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: 'Tạo thiết bị thành công'
+                  result:
+                    type: object
+                    properties:
+                      _id: { type: string }
+                      name: { type: string }
+                      code: { type: string }
+                      type: { type: string }
+                      equipment_id: { type: string }
+                      location: { type: string }
+                      manufacturer: { type: string }
+                      model: { type: string }
+                      installation_date: { type: string }
+                      status: { type: string }
+                      description: { type: string }
+                      is_active: { type: boolean }
+                      created_by: { type: string }
+                      createdAt: { type: string }
+                      updatedAt: { type: string }
+        400:
+          description: Bad request - Validation error or code already exists
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: 'Mã thiết bị đã tồn tại'
+
+  /instruments/{id}:
+    get:
+      tags: [Instruments]
+      summary: Lấy thông tin chi tiết instrument (Get Instrument Detail)
+      description: Lấy thông tin chi tiết của một instrument theo ID
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+          description: 'MongoDB ObjectId của instrument'
+          example: '507f1f77bcf86cd799439011'
+      responses:
+        200:
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: 'Lấy thông tin thiết bị thành công'
+                  result:
+                    type: object
+                    properties:
+                      _id: { type: string }
+                      name: { type: string }
+                      code: { type: string }
+                      type: { type: string }
+                      equipment_id: { type: string }
+                      location: { type: string }
+                      manufacturer: { type: string }
+                      model: { type: string }
+                      installation_date: { type: string, format: date-time }
+                      status: { type: string }
+                      description: { type: string }
+                      is_active: { type: boolean }
+                      created_by: { type: string }
+                      createdAt: { type: string, format: date-time }
+                      updatedAt: { type: string, format: date-time }
+        400:
+          description: Invalid ID format
+        404:
+          description: Instrument not found
+    patch:
+      tags: [Instruments]
+      summary: Cập nhật thông tin instrument (Update Instrument)
+      description: Cập nhật một hoặc nhiều trường của instrument
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+          description: 'MongoDB ObjectId của instrument'
+          example: '507f1f77bcf86cd799439011'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                  example: 'Pressure Transmitter PT-001 (Updated)'
+                code:
+                  type: string
+                  example: 'INST-PT-001-NEW'
+                type:
+                  type: string
+                  example: 'Pressure Transmitter'
+                equipment_id:
+                  type: string
+                  example: '507f191e810c19729de860ea'
+                location:
+                  type: string
+                  example: 'Well B'
+                manufacturer:
+                  type: string
+                  example: 'Emerson'
+                model:
+                  type: string
+                  example: '3051CD-V2'
+                installation_date:
+                  type: string
+                  format: date-time
+                  example: '2024-02-01T00:00:00.000Z'
+                status:
+                  type: string
+                  example: 'maintenance'
+                description:
+                  type: string
+                  example: 'Updated description'
+                is_active:
+                  type: boolean
+                  example: false
+      responses:
+        200:
+          description: Instrument updated successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: 'Cập nhật thiết bị thành công'
+                  result:
+                    type: object
+                    properties:
+                      _id: { type: string }
+                      name: { type: string }
+                      code: { type: string }
+                      type: { type: string }
+                      equipment_id: { type: string }
+                      location: { type: string }
+                      manufacturer: { type: string }
+                      model: { type: string }
+                      installation_date: { type: string }
+                      status: { type: string }
+                      description: { type: string }
+                      is_active: { type: boolean }
+                      created_by: { type: string }
+                      createdAt: { type: string }
+                      updatedAt: { type: string }
+        400:
+          description: Invalid ID format or validation error
+        404:
+          description: Instrument not found
+    delete:
+      tags: [Instruments]
+      summary: Xóa instrument (Delete Instrument)
+      description: Xóa instrument khỏi hệ thống (soft delete - set is_active = false)
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+          description: 'MongoDB ObjectId của instrument'
+          example: '507f1f77bcf86cd799439011'
+      responses:
+        200:
+          description: Instrument deleted successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: 'Xóa thiết bị thành công'
+        400:
+          description: Invalid ID format
+        404:
+          description: Instrument not found
+
+  /instruments/schedule-maintenance/{id}/:
+    post:
+      tags: [Instruments]
+      summary: Lên lịch bảo trì thiết bị (Instrument Maintenance Scheduling)
+      description: |
+        Tạo lịch bảo trì mới cho một thiết bị đo (Instrument) cụ thể.
+        - **Actor:** Admin, Supervisor, Engineer.
+        - **Log:** Hệ thống tự động lưu `createdAt` (Creation timestamp) và `scheduledBy` (User ID).
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+          description: 'Instrument ID (ID của thiết bị đo cần bảo trì)'
+          example: '507f1f77bcf86cd799439011'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [maintenanceType, scheduledDate]
+              properties:
+                maintenanceType:
+                  type: string
+                  enum: [calibration, inspection, repair, replacement]
+                  example: 'calibration'
+                  description: 'Loại bảo trì (Maintenance Type)'
+                priority:
+                  type: string
+                  enum: [low, medium, high, critical]
+                  default: 'medium'
+                  example: 'high'
+                  description: 'Mức độ ưu tiên'
+                scheduledDate:
+                  type: string
+                  format: date-time
+                  example: '2026-03-15T08:00:00.000Z'
+                  description: 'Ngày dự kiến bảo trì (Scheduled Date)'
+                responsibleEngineer:
+                  type: string
+                  example: '65a1b2c3d4e5f6g7h8i9j0k'
+                  description: 'ID của Kỹ sư chịu trách nhiệm (Responsible Engineer)'
+                notes:
+                  type: string
+                  example: 'Cần kiểm tra kỹ cảm biến áp suất do có dấu hiệu sai số'
+                  description: 'Ghi chú thêm'
+      responses:
+        201:
+          description: Lên lịch bảo trì thành công (Maintenance schedule confirmation)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: 'Lên lịch bảo trì thiết bị thành công'
+                  data:
+                    type: object
+                    properties:
+                      _id: { type: string, example: '60d5ecb8b392d7001f112345' }
+                      instrument: { type: string, example: '507f1f77bcf86cd799439011' }
+                      maintenanceType: { type: string, example: 'calibration' }
+                      priority: { type: string, example: 'high' }
+                      scheduledDate: { type: string, format: date-time, example: '2026-03-15T08:00:00.000Z' }
+                      responsibleEngineer: { type: string, example: '65a1b2c3d4e5f6g7h8i9j0k' }
+                      scheduledBy: { type: string, example: '65b2c3d4e5f6g7h8i9j0k1l2' }
+                      status: { type: string, example: 'scheduled' }
+                      notes: { type: string, example: 'Cần kiểm tra kỹ cảm biến áp suất do có dấu hiệu sai số' }
+                      createdAt: { type: string, format: date-time, example: '2026-03-02T10:00:00.000Z' }
+        400:
+          description: Lỗi dữ liệu đầu vào (Validation Error - Ví dụ ngày lên lịch nằm trong quá khứ)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: 'Ngày lên lịch bảo trì không được nằm trong quá khứ'
+        404:
+          description: Alternative Flow - If Instrument not found, return error
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: 'Không tìm thấy thiết bị đo trong hệ thống'
+
+  /instruments/maintenance-history:
+    get:
+      tags: [Instruments]
+      summary: Xem lịch sử bảo trì thiết bị (View Maintenance History)
+      description: |
+        Lấy danh sách lịch sử bảo trì dựa trên Instrument ID và/hoặc Equipment ID.
+        - **Input:** Instrument ID và/hoặc Equipment ID (ít nhất 1 trong 2 bắt buộc)
+        - **Output:** List of maintenance records: Date, Type of maintenance, Description, and Next Due Date
+        - **Actor:** Admin, Supervisor, Engineer
+        - **Alternative Flow:** If no history exists: "No maintenance records found."
+        - **Note:** Nếu có cả 2 ID, sẽ filter theo cả instrument và equipment
+      parameters:
+        - in: query
+          name: instrument_id
+          required: false
+          schema:
+            type: string
+          description: 'Instrument ID (ID của thiết bị đo - Ít nhất 1 trong 2 phải có)'
+          example: '507f1f77bcf86cd799439011'
+        - in: query
+          name: equipment_id
+          required: false
+          schema:
+            type: string
+          description: 'Equipment ID (ID của thiết bị - Ít nhất 1 trong 2 phải có)'
+          example: '507f1f77bcf86cd799439012'
+      responses:
+        200:
+          description: Lấy lịch sử bảo trì thành công (Success)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: 'Lấy lịch sử bảo trì thành công'
+                  result:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        date:
+                          type: string
+                          format: date-time
+                          example: '2026-03-15T08:00:00.000Z'
+                          description: 'Ngày bảo trì (Scheduled Date)'
+                        maintenanceType:
+                          type: string
+                          enum: [calibration, inspection, repair, replacement]
+                          example: 'calibration'
+                          description: 'Loại bảo trì (Type of maintenance)'
+                        description:
+                          type: string
+                          example: 'Đã hoàn thành hiệu chuẩn thiết bị đo nhiệt độ'
+                          description: 'Mô tả chi tiết (Description)'
+                        nextDueDate:
+                          type: string
+                          format: date-time
+                          example: '2026-06-15T08:00:00.000Z'
+                          description: 'Ngày bảo trì kế tiếp dự kiến (Next Due Date)'
+        400:
+          description: ID không hợp lệ (Invalid ID format)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: 'ID thiết bị không hợp lệ'
+        404:
+          description: Không tìm thấy thiết bị hoặc không có lịch sử (Instrument not found or no maintenance records)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: 'Không tìm thấy lịch sử bảo trì'
+
+  /instruments/schedule-maintenance/{id}/status:
+    patch:
+      tags:
+        - Instruments
+      summary: Cập Nhật Trạng Thái Lịch Bảo Trì (Update Maintenance Schedule Status)
+      description: |
+        **Mô tả chi tiết:**
+        - Cập nhật trạng thái của một lịch bảo trì đã được tạo
+        - Hỗ trợ chuyển đổi trạng thái theo quy tắc định sẵn (State Machine)
+        - Cập nhật ngày hoàn thành thực tế (actualCompletionDate) khi bảo trì xong
+        - Tự động cập nhật `last_maintenance_date` của Instrument khi trạng thái = COMPLETED
+        - Lưu người cập nhật (`updatedBy`) và thời gian cập nhật (`updatedAt`)
+        - Hỗ trợ ghi chú (notes) với timestamp, có thể cập nhật nhiều lần
+
+        **Người dùng có quyền sử dụng:**
+        - Admin, Supervisor, Engineer (phải có Bearer Token)
+
+        **Luồng trạng thái cho phép (State Transitions):**
+        ```
+        SCHEDULED  → IN_PROGRESS, CANCELLED
+        IN_PROGRESS → COMPLETED, CANCELLED
+        OVERDUE    → IN_PROGRESS, COMPLETED, CANCELLED
+        COMPLETED  → (không thể chuyển đổi)
+        CANCELLED  → (không thể chuyển đổi)
+        ```
+
+        **Hành động tự động:**
+        - Khi status = COMPLETED:
+          - Cập nhật `actualCompletionDate` trên lịch bảo trì
+          - Cập nhật `last_maintenance_date` trên Instrument
+          - Cập nhật `updatedBy` = ID của user thực hiện
+
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+          description: Maintenance Schedule ID (MongoDB ObjectId)
+          example: '65f789abc123def456'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - status
+              properties:
+                status:
+                  type: string
+                  enum: [SCHEDULED, IN_PROGRESS, COMPLETED, OVERDUE, CANCELLED]
+                  description: |
+                    Trạng thái mới của lịch bảo trì:
+                    - **SCHEDULED**: Đã lên lịch, chưa thực hiện
+                    - **IN_PROGRESS**: Đang thực hiện
+                    - **COMPLETED**: Hoàn thành
+                    - **OVERDUE**: Quá hạn (tự động hoặc thủ công)
+                    - **CANCELLED**: Bị hủy
+                  example: 'in_progress'
+
+                actualCompletionDate:
+                  type: string
+                  format: date-time
+                  nullable: true
+                  description: |
+                    Ngày hoàn thành thực tế (bắt buộc khi status = COMPLETED)
+                    Format: ISO8601 (YYYY-MM-DDTHH:mm:ss.sssZ)
+                    Nếu không truyền, hệ thống sẽ lấy thời điểm cập nhật hiện tại
+                  example: '2026-03-10T14:30:00.000Z'
+
+                notes:
+                  type: string
+                  nullable: true
+                  description: |
+                    Ghi chú bổ sung về lịch bảo trì
+                    - Nếu đã có ghi chú trước đó, ghi chú mới sẽ được thêm vào với timestamp
+                    - Format: [ISO_TIMESTAMP] note_content
+                    - Có thể cập nhật nhiều lần
+                  example: 'Maintenance completed successfully. All checks passed'
+
+            examples:
+              updateToInProgress:
+                summary: Cập nhật sang IN_PROGRESS
+                value:
+                  status: 'in_progress'
+                  notes: 'Bắt đầu kiểm tra kỹ năng áp suất'
+
+              updateToCompleted:
+                summary: Cập nhật sang COMPLETED (đầy đủ)
+                value:
+                  status: 'completed'
+                  actualCompletionDate: '2026-03-10T14:30:00.000Z'
+                  notes: 'Kiểm tra xong, tất cả thông số bình thường. Thay thế các bộ phận hỏng'
+
+              cancelMaintenance:
+                summary: Hủy lịch bảo trì
+                value:
+                  status: 'cancled'
+                  notes: 'Thiết bị được sửa chữa, không cần bảo trì'
+
+      responses:
+        200:
+          description: |
+            **Cập nhật thành công**
+
+            Lịch bảo trì đã được cập nhật thành công. 
+            - Nếu status = COMPLETED, Instrument.last_maintenance_date cũng được cập nhật
+            - Trả về toàn bộ thông tin lịch bảo trì sau cập nhật
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: 'Maintenance status updated successfully'
+                  data:
+                    type: object
+                    properties:
+                      _id:
+                        type: string
+                        description: Maintenance Schedule ID
+                        example: '65f789abc123def456'
+                      instrument:
+                        type: string
+                        description: Instrument ID liên kết
+                        example: '65f123abc456def789'
+                      equipment:
+                        type: string
+                        nullable: true
+                        description: Equipment ID (nếu có)
+                        example: null
+                      maintenanceType:
+                        type: string
+                        enum: [PREVENTIVE, CORRECTIVE, CALIBRATION]
+                        example: 'PREVENTIVE'
+                      priority:
+                        type: string
+                        enum: [LOW, MEDIUM, HIGH, CRITICAL]
+                        example: 'HIGH'
+                      scheduledDate:
+                        type: string
+                        format: date-time
+                        description: Ngày lên lịch ban đầu
+                        example: '2026-03-10T09:00:00.000Z'
+                      actualCompletionDate:
+                        type: string
+                        format: date-time
+                        nullable: true
+                        description: Ngày hoàn thành thực tế
+                        example: '2026-03-10T14:30:00.000Z'
+                      responsibleEngineer:
+                        type: string
+                        nullable: true
+                        description: ID của kỹ sư chịu trách nhiệm
+                        example: '65f456def789abc123'
+                      scheduledBy:
+                        type: string
+                        nullable: true
+                        description: ID của người lên lịch (không thay đổi)
+                        example: null
+                      updatedBy:
+                        type: string
+                        description: ID của người cập nhật trạng thái (thay đổi mỗi lần update)
+                        example: '65f456def789abc123'
+                      status:
+                        type: string
+                        enum: [SCHEDULED, IN_PROGRESS, COMPLETED, OVERDUE, CANCELLED]
+                        example: 'COMPLETED'
+                      calibrationResult:
+                        type: string
+                        nullable: true
+                        description: Kết quả hiệu chuẩn (nếu là CALIBRATION)
+                        example: null
+                      notes:
+                        type: string
+                        description: Ghi chú (có thể chứa nhiều dòng với timestamp)
+                        example: "Kiểm tra áp suất\n[2026-03-10T11:00:00.000Z] Bắt đầu kiểm tra kỹ năng áp suất\n[2026-03-10T14:30:00.000Z] Kiểm tra xong, tất cả thông số bình thường. Thay thế các bộ phận hỏng"
+                      is_deleted:
+                        type: boolean
+                        example: false
+                      createdAt:
+                        type: string
+                        format: date-time
+                        description: Thời điểm tạo (không thay đổi)
+                        example: '2026-03-04T10:35:00.000Z'
+                      updatedAt:
+                        type: string
+                        format: date-time
+                        description: Thời điểm cập nhật gần nhất
+                        example: '2026-03-10T14:30:00.000Z'
+
+              examples:
+                successCompleted:
+                  summary: Cập nhật sang COMPLETED thành công
+                  value:
+                    success: true
+                    message: 'Maintenance status updated successfully'
+                    data:
+                      _id: '65f789abc123def456'
+                      instrument: '65f123abc456def789'
+                      equipment: null
+                      maintenanceType: 'PREVENTIVE'
+                      priority: 'HIGH'
+                      scheduledDate: '2026-03-10T09:00:00.000Z'
+                      actualCompletionDate: '2026-03-10T14:30:00.000Z'
+                      responsibleEngineer: '65f456def789abc123'
+                      scheduledBy: null
+                      updatedBy: '65f456def789abc123'
+                      status: 'COMPLETED'
+                      calibrationResult: null
+                      notes: 'Kiểm tra xong, tất cả thông số bình thường'
+                      is_deleted: false
+                      createdAt: '2026-03-04T10:35:00.000Z'
+                      updatedAt: '2026-03-10T14:30:00.000Z'
+
+                successInProgress:
+                  summary: Cập nhật sang IN_PROGRESS thành công
+                  value:
+                    success: true
+                    message: 'Maintenance status updated successfully'
+                    data:
+                      _id: '65f789abc123def456'
+                      status: 'IN_PROGRESS'
+                      updatedBy: '65f456def789abc123'
+                      updatedAt: '2026-03-10T11:00:00.000Z'
+
+        400:
+          description: |
+            **Lỗi thẩm định (Validation Error)**
+
+            - status không hợp lệ hoặc không trong enum
+            - Chuyển đổi trạng thái không được phép
+            - actualCompletionDate không đúng format ISO8601
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: false
+                  message:
+                    type: string
+              examples:
+                invalidStatusTransition:
+                  summary: Invalid status transition
+                  value:
+                    success: false
+                    message: 'Invalid status transition from COMPLETED to SCHEDULED'
+
+                invalidStatus:
+                  summary: Invalid status value
+                  value:
+                    success: false
+                    message: 'Status must be one of: SCHEDULED, IN_PROGRESS, COMPLETED, OVERDUE, CANCELLED'
+
+                invalidDate:
+                  summary: Invalid date format
+                  value:
+                    success: false
+                    message: 'actualCompletionDate must be a valid ISO8601 date'
+
+        401:
+          description: |
+            **Lỗi xác thực (Unauthorized)**
+
+            - Thiếu Bearer Token
+            - Token không hợp lệ hoặc hết hạn
+            - User không có quyền thực hiện hành động
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: false
+                  message:
+                    type: string
+              examples:
+                missingToken:
+                  summary: Missing authorization token
+                  value:
+                    success: false
+                    message: 'Unauthorized - Missing or invalid token'
+
+        404:
+          description: |
+            **Không tìm thấy (Not Found)**
+
+            - Maintenance Schedule ID không tồn tại
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: false
+                  message:
+                    type: string
+              examples:
+                notFound:
+                  summary: Maintenance schedule not found
+                  value:
+                    success: false
+                    message: 'Maintenance schedule not found'
+
+        500:
+          description: |
+            **Lỗi Server (Server Error)**
+
+            - Lỗi kết nối database
+            - Lỗi bất ngờ khác
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: false
+                  message:
+                    type: string
+              examples:
+                serverError:
+                  summary: Internal server error
+                  value:
+                    success: false
+                    message: 'Internal server error'
+
+  /instruments/engineer/{engineerId}/assignments:
+    get:
+      tags:
+        - Instruments
+      summary: 'Lấy danh sách thiết bị do Engineer phụ trách'
+      description: 'API này trả về danh sách tất cả thiết bị được gán cho một Engineer cụ thể, kèm theo thống kê về số lượng bảo trì theo trạng thái'
+      operationId: getInstrumentsByEngineer
+      parameters:
+        - name: engineerId
+          in: path
+          description: 'ID của Engineer (MongoDB ObjectId)'
+          required: true
+          schema:
+            type: string
+            example: '65d4f3c8e1a2b3c4d5e6f7b9'
+      security:
+        - bearerAuth: []
+      responses:
+        200:
+          description: 'Lấy danh sách thiết bị thành công'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: 'Lấy danh sách thiết bị phụ trách thành công'
+                  data:
+                    type: object
+                    properties:
+                      engineer:
+                        type: object
+                        properties:
+                          _id:
+                            type: string
+                            example: '65d4f3c8e1a2b3c4d5e6f7b9'
+                          name:
+                            type: string
+                            example: 'Nguyễn Văn A'
+                          email:
+                            type: string
+                            example: 'nguyenvana@example.com'
+                          phone:
+                            type: string
+                            example: '0912345678'
+                          rank:
+                            type: string
+                            example: 'Senior Engineer'
+                          position:
+                            type: string
+                            example: 'Technical Lead'
+                          department:
+                            type: string
+                            example: 'Engineering'
+                      instrumentsCount:
+                        type: integer
+                        example: 5
+                      instruments:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            _id:
+                              type: string
+                              example: '65d4f3c8e1a2b3c4d5e6f7a8'
+                            name:
+                              type: string
+                              example: 'Đồng hồ đo áp suất'
+                            model:
+                              type: string
+                              example: 'PT-100'
+                            serialNumber:
+                              type: string
+                              example: 'SN-2024-001'
+                            status:
+                              type: string
+                              enum: [ACTIVE, INACTIVE, MAINTENANCE, RETIRED]
+                              example: 'ACTIVE'
+                            last_maintenance_date:
+                              type: string
+                              format: date-time
+                              example: '2024-03-05T10:30:00Z'
+                      maintenanceStats:
+                        type: object
+                        properties:
+                          total:
+                            type: integer
+                            example: 12
+                          byStatus:
+                            type: object
+                            properties:
+                              SCHEDULED:
+                                type: integer
+                                example: 3
+                              IN_PROGRESS:
+                                type: integer
+                                example: 2
+                              COMPLETED:
+                                type: integer
+                                example: 6
+                              CANCELLED:
+                                type: integer
+                                example: 1
+                              OVERDUE:
+                                type: integer
+                                example: 0
+        400:
+          description: 'ID Engineer không hợp lệ'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: false
+                  message:
+                    type: string
+                    example: 'ID kỹ sư không hợp lệ'
+        401:
+          description: 'Chưa xác thực (Không có token hoặc token không hợp lệ)'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: false
+                  message:
+                    type: string
+                    example: 'Unauthorized'
+        404:
+          description: 'Engineer không tồn tại'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: false
+                  message:
+                    type: string
+                    example: 'Kỹ sư không tồn tại'
+        500:
+          description: 'Lỗi server'
+
+  /instruments/{id}/details:
+    get:
+      tags:
+        - Instruments
+      summary: 'Lấy thông tin chi tiết thiết bị (bao gồm Engineer phụ trách + lịch sử bảo trì)'
+      description: 'API này trả về toàn bộ thông tin của một thiết bị đo, bao gồm thông số kỹ thuật, Engineer phụ trách và 10 lần bảo trì gần nhất'
+      operationId: getInstrumentDetail
+      parameters:
+        - name: id
+          in: path
+          description: 'ID của thiết bị (MongoDB ObjectId)'
+          required: true
+          schema:
+            type: string
+            example: '65d4f3c8e1a2b3c4d5e6f7a8'
+      security:
+        - bearerAuth: []
+      responses:
+        200:
+          description: 'Lấy thông tin thiết bị thành công'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: 'Lấy thông tin thiết bị thành công'
+                  data:
+                    type: object
+                    properties:
+                      instrument:
+                        type: object
+                        properties:
+                          _id:
+                            type: string
+                            example: '65d4f3c8e1a2b3c4d5e6f7a8'
+                          name:
+                            type: string
+                            example: 'Đồng hồ đo áp suất'
+                          model:
+                            type: string
+                            example: 'PT-100'
+                          serialNumber:
+                            type: string
+                            example: 'SN-2024-001'
+                          status:
+                            type: string
+                            enum: [ACTIVE, INACTIVE, MAINTENANCE, RETIRED]
+                            example: 'ACTIVE'
+                          last_maintenance_date:
+                            type: string
+                            format: date-time
+                            example: '2024-03-05T10:30:00Z'
+                          responsibleEngineer:
+                            type: object
+                            properties:
+                              _id:
+                                type: string
+                                example: '65d4f3c8e1a2b3c4d5e6f7b9'
+                              name:
+                                type: string
+                                example: 'Nguyễn Văn A'
+                              email:
+                                type: string
+                                example: 'nguyenvana@example.com'
+                              phone:
+                                type: string
+                                example: '0912345678'
+                              rank:
+                                type: string
+                                example: 'Senior Engineer'
+                              position:
+                                type: string
+                                example: 'Technical Lead'
+                              department:
+                                type: string
+                                example: 'Engineering'
+                      maintenanceHistory:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            _id:
+                              type: string
+                              example: '65d4f3c8e1a2b3c4d5e6f7ca'
+                            maintenanceType:
+                              type: string
+                              enum: [PREVENTIVE, CORRECTIVE, INSPECTION]
+                              example: 'PREVENTIVE'
+                            status:
+                              type: string
+                              enum: [SCHEDULED, IN_PROGRESS, COMPLETED, CANCELLED, OVERDUE]
+                              example: 'COMPLETED'
+                            priority:
+                              type: string
+                              enum: [LOW, MEDIUM, HIGH, CRITICAL]
+                              example: 'HIGH'
+                            scheduledDate:
+                              type: string
+                              format: date-time
+                              example: '2024-03-10T14:00:00Z'
+                            actualCompletionDate:
+                              type: string
+                              format: date-time
+                              example: '2024-03-10T15:30:00Z'
+                            responsibleEngineer:
+                              type: object
+                              properties:
+                                _id:
+                                  type: string
+                                name:
+                                  type: string
+                                email:
+                                  type: string
+                                rank:
+                                  type: string
+                            notes:
+                              type: string
+                              example: 'Kiểm tra và bảo trì thường xuyên'
+        400:
+          description: 'ID thiết bị không hợp lệ'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: false
+                  message:
+                    type: string
+                    example: 'ID thiết bị không hợp lệ'
+        401:
+          description: 'Chưa xác thực (Không có token hoặc token không hợp lệ)'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: false
+                  message:
+                    type: string
+                    example: 'Unauthorized'
+        404:
+          description: 'Thiết bị không tồn tại'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: false
+                  message:
+                    type: string
+                    example: 'Thiết bị không tồn tại'
+        500:
+          description: 'Lỗi server'
+
+  # --- EQUIPMENT MANAGEMENT ---
+  /equipments:
+    get:
+      tags: [Equipment]
+      summary: Lấy danh sách thiết bị (Get List of Equipment)
+      description: |
+        Lấy danh sách thiết bị với các bộ lọc và phân trang.
+        - Hỗ trợ tìm kiếm theo tên, loại, trạng thái, và vị trí kho
+        - Kết quả được phân trang và sắp xếp theo tên (A-Z)
+        - Không bao gồm thiết bị đã xóa (status = 'Deleted')
+      security: []
+      parameters:
+        - in: query
+          name: page
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+          description: 'Số trang (mặc định: 1)'
+          example: 1
+        - in: query
+          name: limit
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 10
+          description: 'Số lượng kết quả mỗi trang (mặc định: 10, max: 100)'
+          example: 10
+        - in: query
+          name: name
+          schema:
+            type: string
+          description: 'Tìm kiếm theo tên thiết bị (case-insensitive, partial match)'
+          example: '69ad3db5c7d8c68e6cae00a0'
+        - in: query
+          name: type
+          schema:
+            type: string
+          description: 'Lọc theo loại thiết bị'
+          example: 'pump'
+        - in: query
+          name: status
+          schema:
+            type: string
+            enum: [active, inactive, maintenance]
+          description: 'Lọc theo trạng thái thiết bị'
+          example: 'active'
+        - in: query
+          name: warehouse_id
+          schema:
+            type: string
+          description: 'Lọc theo vị trí/kho (Location / Warehouse ID)'
+          example: 'inventory'
+      responses:
+        200:
+          description: Danh sách thiết bị được lấy thành công
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: 'Lấy danh sách thiết bị thành công'
+                  result:
+                    type: object
+                    properties:
+                      equipments:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            id:
+                              type: string
+                              example: '507f1f77bcf86cd799439011'
+                              description: 'Equipment ID (MongoDB ObjectId)'
+                            name:
+                              type: string
+                              example: 'Centrifugal Pump CP-001'
+                            type:
+                              type: string
+                              example: '69ad3db5c7d8c68e6cae00a0'
+                              description: 'type ID (MongoDB ObjectId)'
+                            status:
+                              type: string
+                              example: 'active'
+                              enum: [active, inactive, maintenance]
+                            location:
+                              type: string
+                              example: 'well'
+                              description: 'Assigned location'
+                            serial_number:
+                              type: string
+                              example: 'SN-PUMP-2024-001'
+                            last_maintenance_date:
+                              type: string
+                              format: date-time
+                              example: '2024-01-15T08:30:00.000Z'
+                              description: 'Last updated timestamp'
+                      pagination:
+                        type: object
+                        properties:
+                          total:
+                            type: integer
+                            example: 50
+                            description: 'Tổng số thiết bị'
+                          page:
+                            type: integer
+                            example: 1
+                            description: 'Trang hiện tại'
+                          limit:
+                            type: integer
+                            example: 10
+                            description: 'Số lượng kết quả mỗi trang'
+                          total_pages:
+                            type: integer
+                            example: 5
+                            description: 'Tổng số trang'
+              examples:
+                withData:
+                  summary: Có dữ liệu
+                  value:
+                    message: 'Lấy danh sách thiết bị thành công'
+                    result:
+                      equipments:
+                        - id: '507f1f77bcf86cd799439011'
+                          name: 'Centrifugal Pump CP-001'
+                          type: '69ad3db5c7d8c68e6cae00a0'
+                          status: 'active'
+                          location: 'well'
+                          serial_number: 'SN-PUMP-2024-001'
+                          last_maintenance_date: '2024-01-15T08:30:00.000Z'
+                        - id: '507f1f77bcf86cd799439012'
+                          name: 'Control Valve CV-002'
+                          type: '69ad3db5c7d8c68e6cae00a0'
+                          status: 'active'
+                          location: 'pipeline'
+                          serial_number: 'SN-VALVE-2024-002'
+                          last_maintenance_date: '2024-01-16T10:15:00.000Z'
+                      pagination:
+                        total: 50
+                        page: 1
+                        limit: 10
+                        total_pages: 5
+                noData:
+                  summary: Không có dữ liệu
+                  value:
+                    message: 'Không tìm thấy thiết bị nào'
+                    result:
+                      equipments: []
+                      pagination:
+                        total: 0
+                        page: 1
+                        limit: 10
+                        total_pages: 0
+        400:
+          description: Bad request - Invalid query parameters
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: 'Validation error'
+                  errors:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        field:
+                          type: string
+                          example: 'page'
+                        message:
+                          type: string
+                          example: 'Số trang phải là số'
+
+  /equipments/:
+    post:
+      tags: [Equipment]
+      summary: Tạo thiết bị mới (Create Equipment)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, type, serial_number, model, manufacturer, installation_date, assigned_location]
+              properties:
+                name:
+                  type: string
+                  example: 'Centrifugal Pump CP-001'
+                  description: 'Tên thiết bị'
+                type:
+                  type: string
+                  example: '69ad3db5c7d8c68e6cae00a0'
+                  description: 'Loại thiết bị'
+                serial_number:
+                  type: string
+                  example: 'SN-PUMP-2024-001'
+                  description: 'Số serial (phải unique)'
+                model:
+                  type: string
+                  example: 'CP-1500X'
+                  description: 'Model thiết bị'
+                manufacturer:
+                  type: string
+                  example: 'Schlumberger'
+                  description: 'Nhà sản xuất'
+                assigned_location:
+                  type: string
+                  enum: [inventory, warehouse, instrument]
+                  example: 'inventory'
+                  description: 'Vị trí lắp đặt'
+                description:
+                  type: string
+                  example: 'High-pressure centrifugal pump for crude oil extraction'
+                  description: 'Mô tả thiết bị'
+      responses:
+        201:
+          description: Equipment created successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message: { type: string, example: 'Create equipment successfully' }
+                  result:
+                    type: object
+                    properties:
+                      _id: { type: string }
+                      name: { type: string }
+                      type: { type: string }
+                      serial_number: { type: string }
+                      model: { type: string }
+                      manufacturer: { type: string }
+                      installation_date: { type: string }
+                      assigned_location: { type: string }
+                      status: { type: string }
+                      description: { type: string }
+                      createdAt: { type: string }
+                      updatedAt: { type: string }
+        400:
+          description: Bad request - Validation error
+
+  /equipments/{id}:
+    get:
+      tags: [Equipment]
+      summary: Lấy thông tin chi tiết thiết bị (Get Equipment Detail)
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+          description: 'MongoDB ObjectId của thiết bị'
+      responses:
+        200:
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message: { type: string, example: 'Get equipment successfully' }
+                  result:
+                    type: object
+                    properties:
+                      _id: { type: string }
+                      name: { type: string }
+                      type: { type: string }
+                      serial_number: { type: string }
+                      model: { type: string }
+                      manufacturer: { type: string }
+                      last_maintenance_date: { type: string }
+                      assigned_location: { type: string }
+                      status: { type: string }
+                      description: { type: string }
+                      createdAt: { type: string }
+                      updatedAt: { type: string }
+        404:
+          description: Equipment not found
+
+    put:
+      tags: [Equipment]
+      summary: Cập nhật thông tin thiết bị (Update Equipment)
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+          description: 'MongoDB ObjectId của thiết bị'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                  example: 'Centrifugal Pump CP-001 (Updated)'
+                type:
+                  type: string
+                  example: '69ad3db5c7d8c68e6cae00a0'
+                serial_number:
+                  type: string
+                  example: 'SN-PUMP-2024-001'
+                model:
+                  type: string
+                  example: 'CP-2000X'
+                manufacturer:
+                  type: string
+                  example: 'Schlumberger'
+                last_maintenance_date:
+                  type: string
+                  format: date-time
+                  example: '2024-12-15T00:00:00.000Z'
+                assigned_location:
+                  type: string
+                  enum: [inventory, warehouse, instrument]
+                  example: 'platform'
+                status:
+                  type: string
+                  enum: [active, inactive, maintenance]
+                  example: 'maintenance'
+                description:
+                  type: string
+                  example: 'Scheduled maintenance - bearing replacement required'
+      responses:
+        200:
+          description: Equipment updated successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message: { type: string, example: 'Update equipment successfully' }
+                  result:
+                    type: object
+                    properties:
+                      _id: { type: string }
+                      name: { type: string }
+                      type: { type: string }
+                      serial_number: { type: string }
+                      model: { type: string }
+                      manufacturer: { type: string }
+                      last_maintenance_date: { type: string }
+                      assigned_location: { type: string }
+                      status: { type: string }
+                      description: { type: string }
+                      createdAt: { type: string }
+                      updatedAt: { type: string }
+        404:
+          description: Equipment not found
+
+    delete:
+      tags: [Equipment]
+      summary: Xóa thiết bị (Delete Equipment)
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+          description: 'MongoDB ObjectId của thiết bị'
+      responses:
+        200:
+          description: Equipment deleted successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message: { type: string, example: 'Delete equipment successfully' }
+        404:
+          description: Equipment not found

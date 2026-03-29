@@ -1,0 +1,39 @@
+{
+  "compilerOptions": {
+    "target": "ES2020",
+    "module": "commonjs",
+    "lib": ["ES2020"],
+    "moduleResolution": "node",
+
+    // 🎯 Output paths
+    "outDir": "./dist",
+    "declaration": true,
+    "declarationMap": true,
+    "sourceMap": true,
+
+    // ✅ TypeScript strictness
+    "strict": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "forceConsistentCasingInFileNames": true,
+    "resolveJsonModule": true,
+    "isolatedModules": true,
+    "noUnusedLocals": false,
+    "noUnusedParameters": false,
+    "noImplicitReturns": true,
+    "noEmitOnError": false,
+
+    // 📝 Generator mapping
+    "inlineSourceMap": false,
+    "inlineSources": false,
+
+    // 🌐 Production settings
+    "pretty": true
+  },
+
+  // 📂 Include both api/ and src/ for Vercel compilation
+  "include": ["api/**/*", "src/**/*", "src/type.d.ts"],
+
+  // ❌ Exclude unnecessary files
+  "exclude": ["node_modules", "dist", "**/*.spec.ts", "**/*.test.ts"]
+}
